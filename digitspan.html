@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>THY Sözel Bellek - v8 (No Duplicate Logic)</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #d8d8d8;
+            color: #333;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        h2 { font-weight: 600; margin-bottom: 5px; color: #2c3e50; }
+        p { color: #555; max-width: 600px; text-align: center; margin-bottom: 20px; font-size: 14px; }
+
+        .game-container {
+            background: #eaeaea;
+            padding: 30px;
+            border-radius: 20px;
+            width: 380px;
+            text-align: center;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            position: relative;
+            min-height: 500px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid #ccc;
+        }
+
+        /* --- TOP TASARIMI --- */
+        #ball-container {
+            width: 220px;
+            height: 220px;
+            background-color: #c65d18; 
+            border: 4px solid #000000;
+            border-radius: 50%;
+            display: none; 
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 20px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            
+            font-size: 120px;
+            font-weight: 400;
+            color: #ffffff; 
+            font-family: 'Verdana', sans-serif; 
+        }
+
+        /* --- GERİ SAYIM --- */
+        #countdown-display {
+            font-size: 100px;
+            font-weight: bold;
+            color: #333;
+            height: 220px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        /* --- MENÜ --- */
+        #setup-screen {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            width: 100%;
+        }
+
+        .option-btn {
+            background: #fff;
+            color: #333;
+            border: 1px solid #bbb;
+            padding: 15px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 15px;
+            transition: 0.2s;
+            text-align: left;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+        .option-btn:hover { 
+            background: #c65d18; 
+            color: #fff; 
+            border-color: #000;
+        }
+        .option-btn span { display: block; font-size: 12px; color: #777; margin-top: 2px;}
+        .option-btn:hover span { color: #eee; }
+
+        /* --- KEYPAD --- */
+        #keypad {
+            display: none;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .key {
+            background-color: #fff;
+            border: 1px solid #999;
+            color: #333;
+            font-size: 22px;
+            width: 60px;
+            height: 50px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: 0.1s;
+            font-weight: bold;
+            box-shadow: 0 3px 0 #ccc;
+        }
+        .key:active { 
+            background-color: #c65d18; 
+            color: white; 
+            transform: translateY(3px); 
+            box-shadow: none; 
+        }
+        
+        .key-zero { grid-column: 2; }
+
+        .info-bar {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 15px;
+            border-bottom: 1px solid #ccc;
+            padding-bottom: 5px;
+        }
+
+        #user-input-display {
+            font-size: 24px;
+            color: #c65d18;
+            font-weight: bold;
+            min-height: 35px;
+            margin-bottom: 10px;
+            letter-spacing: 3px;
+            display: none;
+        }
+
+        .timer-container {
+            width: 100%;
+            height: 6px;
+            background: #ccc;
+            margin-top: 15px;
+            border-radius: 3px;
+            overflow: hidden;
+            display: none;
+        }
+        .timer-bar { height: 100%; background: #c65d18; width: 100%; }
+
+        .hidden { display: none !important; }
+        
+        .nav-btn {
+            background: #333; color: #fff; border:none; padding:12px; width:100%; border-radius:8px; cursor:pointer; font-weight:bold; margin-top:10px;
+        }
+        .nav-btn:hover { background: #000; }
+
+        .pop-anim { animation: popScale 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        @keyframes popScale { 
+            0% { transform: scale(0.5); opacity: 0; } 
+            100% { transform: scale(1); opacity: 1; } 
+        }
+        
+        .correct-pulse { animation: pulseGreen 0.5s; }
+        @keyframes pulseGreen { 50% { box-shadow: 0 0 20px #27ae60; border-color: #27ae60; } }
+
+        .wrong-pulse { animation: pulseRed 0.5s; }
+        @keyframes pulseRed { 50% { box-shadow: 0 0 20px #c0392b; border-color: #c0392b; } }
+
+    </style>
+</head>
+<body>
+
+    <h2>THY Sözel Bellek Simülasyonu</h2>
+    <p>Kural: İlk rakam 1-9, sonrakiler 0-9. Ardışık aynı cevap yok.</p>
+
+    <div class="game-container" id="game-box">
+        
+        <div id="setup-screen">
+            <button class="option-btn" onclick="initGame(8, 5)">
+                **5'li Hedef** (Isınma)
+                <span>Toplam 8 Sayı -> 5 Hatırlama</span>
+            </button>
+
+            <button class="option-btn" onclick="initGame(9, 6)">
+                **6'lı Hedef** (Orta)
+                <span>Toplam 9 Sayı -> 6 Hatırlama</span>
+            </button>
+
+            <button class="option-btn" onclick="initGame(10, 7)">
+                **7'li Hedef** (THY Practice)
+                <span>Toplam 10 Sayı -> 7 Hatırlama</span>
+            </button>
+
+            <button class="option-btn" onclick="initGame(12, 8)">
+                **8'li Hedef** (Zorlayıcı)
+                <span>Toplam 12 Sayı -> 8 Hatırlama</span>
+            </button>
+
+            <button class="option-btn" onclick="initGame(14, 9)">
+                **9'lu Hedef** (Usta)
+                <span>Toplam 14 Sayı -> 9 Hatırlama</span>
+            </button>
+        </div>
+
+        <div id="game-ui" class="hidden">
+            <div class="info-bar">
+                <span id="target-info-text">Hedef: ?</span>
+                <span id="progress-text">Hazırlan...</span>
+            </div>
+
+            <div id="countdown-display"></div>
+
+            <div id="ball-container">
+                <span id="display-text">3</span>
+            </div>
+
+            <div id="user-input-display"></div>
+            
+            <div class="timer-container" id="timer-box">
+                <div class="timer-bar" id="timer-bar"></div>
+            </div>
+
+            <div id="keypad">
+                <button class="key" onclick="handleKey(1)">1</button>
+                <button class="key" onclick="handleKey(2)">2</button>
+                <button class="key" onclick="handleKey(3)">3</button>
+                <button class="key" onclick="handleKey(4)">4</button>
+                <button class="key" onclick="handleKey(5)">5</button>
+                <button class="key" onclick="handleKey(6)">6</button>
+                <button class="key" onclick="handleKey(7)">7</button>
+                <button class="key" onclick="handleKey(8)">8</button>
+                <button class="key" onclick="handleKey(9)">9</button>
+                <button class="key key-zero" onclick="handleKey(0)">0</button>
+            </div>
+            
+            <div id="result-controls" class="hidden">
+                 <button class="nav-btn" style="background:#c65d18" onclick="restartLevel()">TEKRAR OYNA</button>
+                 <button class="nav-btn" onclick="resetToMenu()">MENÜYE DÖN</button>
+            </div>
+        </div>
+
+    </div>
+
+<script>
+    // --- AYARLAR ---
+    let selectedTotal = 10;
+    let selectedTarget = 7;
+    let showDuration = 1000; 
+    let answerTimeBase = 2.5; 
+
+    let sequence = [];
+    let correctAnswers = [];
+    let userAnswers = [];
+    let timerInterval;
+    let isAnswering = false;
+
+    const setupScreen = document.getElementById('setup-screen');
+    const gameUI = document.getElementById('game-ui');
+    const ballContainer = document.getElementById('ball-container');
+    const countdownDisplay = document.getElementById('countdown-display');
+    const displayText = document.getElementById('display-text');
+    const keypad = document.getElementById('keypad');
+    const userInputDisplay = document.getElementById('user-input-display');
+    const timerBox = document.getElementById('timer-box');
+    const timerBar = document.getElementById('timer-bar');
+    const targetInfoText = document.getElementById('target-info-text');
+    const progressText = document.getElementById('progress-text');
+    const resultControls = document.getElementById('result-controls');
+
+    function initGame(total, target) {
+        selectedTotal = total;
+        selectedTarget = target;
+        startGameFlow();
+    }
+
+    function restartLevel() { startGameFlow(); }
+
+    function resetToMenu() {
+        gameUI.classList.add('hidden');
+        setupScreen.classList.remove('hidden');
+    }
+
+    function startGameFlow() {
+        setupScreen.classList.add('hidden');
+        gameUI.classList.remove('hidden');
+        resultControls.classList.add('hidden');
+        keypad.style.display = 'none';
+        userInputDisplay.style.display = 'none';
+        timerBox.style.display = 'none';
+        
+        // Reset
+        ballContainer.style.display = 'none';
+        countdownDisplay.style.display = 'flex';
+        ballContainer.className = "";
+        ballContainer.style.backgroundColor = "#c65d18";
+        
+        userAnswers = [];
+        isAnswering = false;
+        userInputDisplay.innerText = "";
+
+        generateExactSequence(selectedTotal, selectedTarget);
+        
+        targetInfoText.innerText = "Hedef: " + selectedTarget + " Tane";
+        progressText.innerText = "Odaklan...";
+
+        startCountdown();
+    }
+
+    // --- YENİ ALGORİTMA (DUPLICATE CEVAP ENGELLEYİCİ) ---
+    function generateExactSequence(totalLen, targetCount) {
+        while(true) {
+            let tempSeq = [];
+            // 1. Sayı: 1-9
+            tempSeq.push(Math.floor(Math.random() * 9) + 1);
+
+            // Diğerleri: 0-9
+            for(let i=1; i<totalLen; i++) {
+                tempSeq.push(Math.floor(Math.random() * 10));
+            }
+
+            // Cevapları hesapla
+            let tempAnswers = [];
+            if(tempSeq.length > 0) tempAnswers.push(tempSeq[0]);
+            
+            for(let k=1; k<tempSeq.length; k++) {
+                if(tempSeq[k] > tempSeq[k-1]) tempAnswers.push(tempSeq[k]);
+            }
+
+            // 1. Koşul: Hedef sayısı tutuyor mu?
+            if(tempAnswers.length !== targetCount) continue;
+
+            // 2. Koşul: Cevaplarda ardışık tekrar var mı? (Örn: 3-9-9)
+            let hasConsecutiveDuplicates = false;
+            for(let m=1; m<tempAnswers.length; m++) {
+                if(tempAnswers[m] === tempAnswers[m-1]) {
+                    hasConsecutiveDuplicates = true;
+                    break;
+                }
+            }
+
+            if(hasConsecutiveDuplicates) continue; // Varsa bu diziyi at, yenisini yap
+
+            // Her şey tamamsa onayla
+            sequence = tempSeq;
+            correctAnswers = tempAnswers;
+            break;
+        }
+    }
+
+    function startCountdown() {
+        let count = 3;
+        countdownDisplay.innerText = count;
+        
+        const intv = setInterval(() => {
+            count--;
+            if(count > 0) {
+                countdownDisplay.innerText = count;
+            } else {
+                clearInterval(intv);
+                countdownDisplay.style.display = 'none';
+                ballContainer.style.display = 'flex';
+                
+                progressText.innerText = "Sıra: 1 / " + selectedTotal;
+                playSequence(0);
+            }
+        }, 1000);
+    }
+
+    function playSequence(index) {
+        if (index >= sequence.length) {
+            setTimeout(startAnsweringPhase, 500);
+            return;
+        }
+
+        displayText.innerText = sequence[index];
+        progressText.innerText = "Sıra: " + (index+1) + " / " + selectedTotal;
+        
+        displayText.classList.remove('pop-anim');
+        void displayText.offsetWidth; 
+        displayText.classList.add('pop-anim');
+
+        setTimeout(() => {
+            playSequence(index + 1);
+        }, showDuration);
+    }
+
+    function startAnsweringPhase() {
+        isAnswering = true;
+        ballContainer.style.display = 'none'; 
+        keypad.style.display = 'grid';      
+        userInputDisplay.style.display = 'block';
+        timerBox.style.display = 'block';
+        
+        progressText.innerText = "Sayıları Giriniz";
+        let duration = selectedTarget * answerTimeBase; 
+        startTimer(duration);
+    }
+
+    function startTimer(duration) {
+        let timeLeft = duration;
+        timerBar.style.width = '100%';
+        
+        clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+            timeLeft -= 0.1;
+            let percentage = (timeLeft / duration) * 100;
+            timerBar.style.width = percentage + '%';
+
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                finishGame(false, "SÜRE BİTTİ!"); 
+            }
+        }, 100);
+    }
+
+    function handleKey(num) {
+        if (!isAnswering) return;
+
+        userAnswers.push(num);
+        userInputDisplay.innerText = userAnswers.join(" - ");
+        
+        let currentIndex = userAnswers.length - 1;
+        
+        if (userAnswers[currentIndex] !== correctAnswers[currentIndex]) {
+            finishGame(false, "HATALI GİRİŞ!");
+        } else {
+            if (userAnswers.length === correctAnswers.length) {
+                finishGame(true, "TEBRİKLER!");
+            }
+        }
+    }
+
+    function finishGame(isSuccess, msg) {
+        clearInterval(timerInterval);
+        isAnswering = false;
+        keypad.style.display = 'none';
+        ballContainer.style.display = 'flex'; 
+        
+        resultControls.classList.remove('hidden');
+
+        if (isSuccess) {
+            displayText.innerHTML = "✔";
+            ballContainer.style.backgroundColor = "#27ae60"; 
+            ballContainer.classList.add('correct-pulse');
+            progressText.innerText = msg;
+        } else {
+            displayText.innerHTML = "X";
+            ballContainer.style.backgroundColor = "#c0392b"; 
+            ballContainer.classList.add('wrong-pulse');
+            
+            let trueStr = correctAnswers.join("-");
+            userInputDisplay.innerHTML = "<span style='color:#c0392b; font-size:16px'>Doğrusu: " + trueStr + "</span>";
+            progressText.innerText = "HATA YAPILDI";
+        }
+    }
+</script>
+
+</body>
+</html>
